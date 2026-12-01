@@ -1,9 +1,12 @@
 locals {
-  ecr_repository_name   = "${var.project_name}/drupal"
-  application_log_name  = "/${var.project_name}/application"
-  monitoring_log_name   = "/${var.project_name}/monitoring"
-  runtime_parameter_arn = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/${var.project_name}/runtime-config"
-  image_parameter_arn   = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/${var.project_name}/image"
+  ecr_repository_name     = "${var.project_name}/drupal"
+  application_log_name    = "/${var.project_name}/application"
+  monitoring_log_name     = "/${var.project_name}/monitoring"
+  runtime_parameter_arn   = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/${var.project_name}/runtime-config"
+  image_parameter_arn     = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/${var.project_name}/image"
+  github_repository_name  = split("/", var.github_repository)[1]
+  github_repository_owner = split("/", var.github_repository)[0]
+  github_oidc_subject     = "repo:${local.github_repository_owner}@${var.github_owner_id}/${local.github_repository_name}@${var.github_repository_id}:environment:production"
 }
 
 resource "aws_lb" "this" {
@@ -253,7 +256,7 @@ resource "aws_iam_role" "github_actions" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:environment:production"
+          "token.actions.githubusercontent.com:sub" = local.github_oidc_subject
         }
       }
     }]

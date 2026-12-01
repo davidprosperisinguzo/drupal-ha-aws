@@ -112,6 +112,31 @@ variable "github_repository" {
   description = "GitHub owner/repository permitted to deploy using OIDC."
   type        = string
   default     = "davidprosperisinguzo/drupal-ha-aws"
+
+  validation {
+    condition     = length(split("/", var.github_repository)) == 2 && alltrue([for part in split("/", var.github_repository) : length(part) > 0])
+    error_message = "Set github_repository to owner/repository."
+  }
+}
+
+variable "github_owner_id" {
+  description = "Immutable GitHub owner ID used in the Actions OIDC subject."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "github_owner_id must be a numeric GitHub ID."
+  }
+}
+
+variable "github_repository_id" {
+  description = "Immutable GitHub repository ID used in the Actions OIDC subject."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "github_repository_id must be a numeric GitHub ID."
+  }
 }
 
 variable "ansible_transfer_bucket_name" {

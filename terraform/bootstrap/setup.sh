@@ -16,6 +16,16 @@ gh auth status >/dev/null
 
 terraform -chdir="$bootstrap_dir" init -input=false
 
+github_repository="$(printf 'var.github_repository\n' | terraform -chdir="$bootstrap_dir" console -no-color | tr -d '"')"
+github_ids="$(gh api "repos/${github_repository}" --jq '[.owner.id, .id] | @tsv')"
+IFS=$'\t' read -r github_owner_id github_repository_id <<<"$github_ids"
+if [[ ! "$github_owner_id" =~ ^[0-9]+$ || ! "$github_repository_id" =~ ^[0-9]+$ ]]; then
+  printf 'Could not resolve numeric GitHub owner/repository IDs for %s.\n' "$github_repository" >&2
+  exit 1
+fi
+export TF_VAR_github_owner_id="$github_owner_id"
+export TF_VAR_github_repository_id="$github_repository_id"
+
 account_id="$(aws sts get-caller-identity --query Account --output text)"
 provider_arn="arn:aws:iam::${account_id}:oidc-provider/token.actions.githubusercontent.com"
 if provider_response="$(aws iam get-open-id-connect-provider \

@@ -18,6 +18,16 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Immutable GitHub owner ID used in the Actions OIDC subject."
+  type        = string
+}
+
+variable "github_repository_id" {
+  description = "Immutable GitHub repository ID used in the Actions OIDC subject."
+  type        = string
+}
+
 variable "vpc_id" {
   description = "VPC hosting the application and load balancer."
   type        = string

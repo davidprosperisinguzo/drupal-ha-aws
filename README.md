@@ -31,10 +31,10 @@ deliverables/    Generated DOCX/PPTX/PDF; ignored by Git
 
 1. Review the design and account-specific cost estimate.
 2. Create the GitHub repository `drupal-ha-aws`, authenticate the AWS CLI and GitHub CLI locally, then run `bash terraform/bootstrap/setup.sh` once. It creates the encrypted Terraform state bucket, GitHub OIDC trust and provisioning role, `production` environment, repository variables, and secrets.
-3. Push the project to `main`. The GitHub Actions workflow uses OIDC to provision the infrastructure with Terraform, builds/publishes the Drupal image, and configures the app and monitoring hosts with Ansible.
+3. Push the project to `main`. The deployment workflow runs as five ordered jobs: validate; provision with Terraform; publish the Drupal image, runtime configuration, and start the app fleet; configure hosts with Ansible; then verify the public endpoint and healthy load-balancer targets.
 4. Never commit live `.tfvars`, inventory, credentials, or state. The bootstrap state file is ignored by Git and must be retained for IAM/state management.
 5. On pull requests, pass the Terraform, Docker, and Ansible validation workflow.
-6. Merge infrastructure, application, or Ansible changes to `main`; after validation and the protected `production` environment gate, the workflow provisions with Terraform and deploys with Ansible.
+6. Merge infrastructure, application, or Ansible changes to `main`; after validation and the protected `production` environment gate, the workflow runs its Terraform, deployment preparation, Ansible, and verification jobs in sequence.
 7. Verify the ALB, Drupal site, two-AZ application fleet, EFS, logs, metrics, alarms, and backup evidence.
 8. Capture screenshots and complete the report/presentation, then destroy application infrastructure and confirm cleanup.
 

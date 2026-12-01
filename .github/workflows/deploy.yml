@@ -64,12 +64,12 @@ jobs:
           cd ansible
           ansible-playbook --syntax-check -i localhost, playbooks/deploy.yml
 
-  provision-and-deploy:
+  terraform:
     needs: validate
-    name: Terraform, then Ansible
+    name: Terraform
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 90
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate pipeline configuration
+      - name: Validate deployment configuration
         env:
           DRUPAL_ADMIN_EMAIL: ${{ secrets.DRUPAL_ADMIN_EMAIL }}
           DRUPAL_ADMIN_PASSWORD: ${{ secrets.DRUPAL_ADMIN_PASSWORD }}
@@ -111,18 +111,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Install Ansible and Session Manager plugin
-        run: |
-          python -m pip install ansible-core==2.18.6 boto3
-          ansible-galaxy collection install -r ansible/requirements.yml
-          curl -fsSL \
-            https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb \
-            -o "$RUNNER_TEMP/session-manager-plugin.deb"
-          sudo dpkg -i "$RUNNER_TEMP/session-manager-plugin.deb"
-          rm -f "$RUNNER_TEMP/session-manager-plugin.deb"
-
       - name: Configure AWS credentials for infrastructure provisioning
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -141,6 +129,8 @@ jobs:
             -var="aws_region=$AWS_REGION" \
             -var="ansible_transfer_bucket_name=$ANSIBLE_TRANSFER_BUCKET_NAME" \
             -var="github_repository=$GITHUB_REPOSITORY" \
+            -var="github_owner_id=$GITHUB_REPOSITORY_OWNER_ID" \
+            -var="github_repository_id=$GITHUB_REPOSITORY_ID" \
             -var="drupal_admin_username=$DRUPAL_ADMIN_USERNAME" \
             -out="$RUNNER_TEMP/drupal-ha.tfplan"
 
@@ -189,10 +179,56 @@ jobs:
           PY
           echo "Terraform outputs exported for the deployment steps."
 
-      - name: Configure AWS credentials for deployment
+    outputs:
+      app_url: ${{ steps.outputs.outputs.app_url }}
+      asg_name: ${{ steps.outputs.outputs.asg_name }}
+      ansible_ssm_bucket: ${{ steps.outputs.outputs.ansible_ssm_bucket }}
+      db_instance_identifier: ${{ steps.outputs.outputs.db_instance_identifier }}
+      db_name: ${{ steps.outputs.outputs.db_name }}
+      drupal_admin_username: ${{ steps.outputs.outputs.drupal_admin_username }}
+      ecr_repository_url: ${{ steps.outputs.outputs.ecr_repository_url }}
+      efs_id: ${{ steps.outputs.outputs.efs_id }}
+      aws_deploy_role_arn: ${{ steps.outputs.outputs.aws_deploy_role_arn }}
+      image_parameter: ${{ steps.outputs.outputs.image_parameter }}
+      log_retention_days: ${{ steps.outputs.outputs.log_retention_days }}
+      rds_endpoint: ${{ steps.outputs.outputs.rds_endpoint }}
+      rds_secret_arn: ${{ steps.outputs.outputs.rds_secret_arn }}
+      runtime_config_parameter: ${{ steps.outputs.outputs.runtime_config_parameter }}
+      target_group_arn: ${{ steps.outputs.outputs.target_group_arn }}
+
+  prepare-deployment:
+    needs: terraform
+    name: Publish image and runtime configuration
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      APP_URL: ${{ needs.terraform.outputs.app_url }}
+      ECR_REPOSITORY_URL: ${{ needs.terraform.outputs.ecr_repository_url }}
+      IMAGE_PARAMETER: ${{ needs.terraform.outputs.image_parameter }}
+      RDS_ENDPOINT: ${{ needs.terraform.outputs.rds_endpoint }}
+      RDS_SECRET_ARN: ${{ needs.terraform.outputs.rds_secret_arn }}
+      DB_NAME: ${{ needs.terraform.outputs.db_name }}
+      DRUPAL_ADMIN_USERNAME: ${{ vars.DRUPAL_ADMIN_USERNAME }}
+      RUNTIME_CONFIG_PARAMETER: ${{ needs.terraform.outputs.runtime_config_parameter }}
+      ASG_NAME: ${{ needs.terraform.outputs.asg_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure AWS credentials for deployment preparation
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ steps.outputs.outputs.aws_deploy_role_arn }}
+          role-to-assume: ${{ needs.terraform.outputs.aws_deploy_role_arn }}
           aws-region: ${{ vars.AWS_REGION }}
           retry-max-attempts: 20
 
@@ -217,7 +253,7 @@ jobs:
           fi
           echo "image_uri=$image_uri" >> "$GITHUB_OUTPUT"
 
-      - name: Publish runtime configuration securely
+      - name: Publish Drupal runtime configuration securely
         env:
           IMAGE_URI: ${{ steps.image.outputs.image_uri }}
           DRUPAL_ADMIN_EMAIL: ${{ secrets.DRUPAL_ADMIN_EMAIL }}
@@ -289,10 +325,54 @@ jobs:
             exit 1
           fi
 
+    outputs:
+      image_uri: ${{ steps.image.outputs.image_uri }}
+
+  ansible:
+    needs: [terraform, prepare-deployment]
+    name: Configure servers with Ansible
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ANSIBLE_SSM_BUCKET: ${{ needs.terraform.outputs.ansible_ssm_bucket }}
+      APP_URL: ${{ needs.terraform.outputs.app_url }}
+      DB_INSTANCE_IDENTIFIER: ${{ needs.terraform.outputs.db_instance_identifier }}
+      DRUPAL_ADMIN_USERNAME: ${{ vars.DRUPAL_ADMIN_USERNAME }}
+      IMAGE_URI: ${{ needs.prepare-deployment.outputs.image_uri }}
+      EFS_ID: ${{ needs.terraform.outputs.efs_id }}
+      LOG_RETENTION_DAYS: ${{ needs.terraform.outputs.log_retention_days }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and Session Manager plugin
+        run: |
+          python -m pip install ansible-core==2.18.6 boto3
+          ansible-galaxy collection install -r ansible/requirements.yml
+          curl -fsSL \
+            https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb \
+            -o "$RUNNER_TEMP/session-manager-plugin.deb"
+          sudo dpkg -i "$RUNNER_TEMP/session-manager-plugin.deb"
+          rm -f "$RUNNER_TEMP/session-manager-plugin.deb"
+
+      - name: Configure AWS credentials for Ansible
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ needs.terraform.outputs.aws_deploy_role_arn }}
+          aws-region: ${{ vars.AWS_REGION }}
+          retry-max-attempts: 20
+
       - name: Configure application and monitoring with Ansible
         env:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
-          IMAGE_URI: ${{ steps.image.outputs.image_uri }}
         run: |
           set -euo pipefail
           ansible_vars="$RUNNER_TEMP/ansible-vars.json"
@@ -319,6 +399,27 @@ jobs:
           cd ansible
           ansible-playbook -i inventory.aws_ec2.yml playbooks/deploy.yml \
             -e "@$ansible_vars"
+
+  verify:
+    needs: [terraform, ansible]
+    name: Verify deployment
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      APP_URL: ${{ needs.terraform.outputs.app_url }}
+      TARGET_GROUP_ARN: ${{ needs.terraform.outputs.target_group_arn }}
+    steps:
+      - name: Configure AWS credentials for verification
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ needs.terraform.outputs.aws_deploy_role_arn }}
+          aws-region: ${{ vars.AWS_REGION }}
+          retry-max-attempts: 20
 
       - name: Verify the Drupal endpoint and healthy targets
         run: |

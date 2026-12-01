@@ -22,6 +22,31 @@ variable "ansible_transfer_bucket_name" {
 variable "github_repository" {
   type        = string
   description = "GitHub owner/repository allowed to assume the Terraform provisioning role."
+
+  validation {
+    condition     = length(split("/", var.github_repository)) == 2 && alltrue([for part in split("/", var.github_repository) : length(part) > 0])
+    error_message = "Set github_repository to owner/repository."
+  }
+}
+
+variable "github_owner_id" {
+  type        = string
+  description = "Immutable GitHub owner ID used in the Actions OIDC subject."
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "github_owner_id must be a numeric GitHub ID."
+  }
+}
+
+variable "github_repository_id" {
+  type        = string
+  description = "Immutable GitHub repository ID used in the Actions OIDC subject."
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "github_repository_id must be a numeric GitHub ID."
+  }
 }
 
 variable "github_oidc_thumbprint" {
