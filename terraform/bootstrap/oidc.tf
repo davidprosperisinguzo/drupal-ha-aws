@@ -78,12 +78,20 @@ resource "aws_iam_role_policy" "terraform" {
           "s3:GetBucketRequestPayment",
           "s3:GetBucketTagging",
           "s3:GetBucketVersioning",
+          "s3:GetBucketWebsite",
           "s3:ListBucket",
+          "s3:ListBucketVersions",
           "s3:PutBucketOwnershipControls",
           "s3:PutBucketPublicAccessBlock",
           "s3:PutBucketTagging"
         ]
         Resource = "arn:aws:s3:::${var.ansible_transfer_bucket_name}"
+      },
+      {
+        Sid      = "TransferBucketObjects"
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
+        Resource = "arn:aws:s3:::${var.ansible_transfer_bucket_name}/*"
       },
       {
         Sid    = "TransferBucketConfiguration"
@@ -127,6 +135,7 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DeleteVpc",
           "ec2:DescribeAccountAttributes",
           "ec2:DescribeAddresses",
+          "ec2:DescribeAddressesAttribute",
           "ec2:DescribeAvailabilityZones",
           "ec2:DescribeImages",
           "ec2:DescribeInstanceTypes",
@@ -224,6 +233,7 @@ resource "aws_iam_role_policy" "terraform" {
         Effect = "Allow"
         Action = [
           "ecr:CreateRepository",
+          "ecr:BatchDeleteImage",
           "ecr:DeleteRepository",
           "ecr:DescribeRepositories",
           "ecr:PutImageScanningConfiguration",
@@ -330,6 +340,7 @@ resource "aws_iam_role_policy" "terraform" {
           "iam:PutRolePolicy",
           "iam:RemoveRoleFromInstanceProfile",
           "iam:TagRole",
+          "iam:TagInstanceProfile",
           "iam:UntagRole",
           "iam:UpdateAssumeRolePolicy"
         ]

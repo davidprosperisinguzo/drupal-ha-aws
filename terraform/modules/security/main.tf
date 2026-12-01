@@ -244,8 +244,9 @@ resource "aws_iam_instance_profile" "monitoring" {
 }
 
 resource "aws_s3_bucket" "ansible_transfer" {
-  bucket = var.transfer_bucket_name
-  tags   = var.tags
+  bucket        = var.transfer_bucket_name
+  force_destroy = true
+  tags          = var.tags
 }
 
 resource "aws_s3_bucket_public_access_block" "ansible_transfer" {

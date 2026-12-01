@@ -42,7 +42,7 @@ resource "aws_db_instance" "this" {
   publicly_accessible         = false
   multi_az                    = false
   storage_encrypted           = true
-  backup_retention_period     = 7
+  backup_retention_period     = 1
   copy_tags_to_snapshot       = true
   auto_minor_version_upgrade  = true
   deletion_protection         = false

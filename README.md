@@ -6,6 +6,7 @@ Terraform and Ansible project for a short-lived Drupal demonstration environment
 
 - The RDS instance is intentionally **Single-AZ**, per the assignment owner's Free Tier constraint. Automated backups and a restore procedure are included, but there is no automatic database AZ failover.
 - Application instances use private subnets and one NAT Gateway. App ingress is multi-AZ; outbound access depends on the NAT Gateway's AZ.
+- Private EC2 instances have no public IP or EIP; the NAT Gateway uses one EIP for outbound internet access.
 - ALB, NAT Gateway, EFS, RDS, CloudWatch log ingestion/storage, and the monitoring instance may incur charges. Free Tier eligibility depends on account age, region, and usage. Review AWS pricing and budgets before applying.
 - This environment is intended to be destroyed after assignment evidence is captured. Preserve the encrypted Terraform state bucket until state is no longer needed.
 
@@ -36,6 +37,6 @@ deliverables/    Generated DOCX/PPTX/PDF; ignored by Git
 5. On pull requests, pass the Terraform, Docker, and Ansible validation workflow.
 6. Merge infrastructure, application, or Ansible changes to `main`; after validation and the protected `production` environment gate, the workflow runs its Terraform, deployment preparation, Ansible, and verification jobs in sequence.
 7. Verify the ALB, Drupal site, two-AZ application fleet, EFS, logs, metrics, alarms, and backup evidence.
-8. Capture screenshots and complete the report/presentation, then destroy application infrastructure and confirm cleanup.
+8. Capture screenshots and complete the report/presentation, then run the **Destroy Drupal Infrastructure** workflow from GitHub Actions and enter `DESTROY` when prompted. It removes the main Terraform stack but preserves the bootstrap state bucket and OIDC role.
 
 See [docs/SETUP.md](docs/SETUP.md) for detailed prerequisites and commands. Do not apply infrastructure until expected AWS charges and cleanup are understood.
