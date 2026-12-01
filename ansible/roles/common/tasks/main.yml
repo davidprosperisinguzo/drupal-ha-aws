@@ -1,0 +1,80 @@
+---
+- name: Install host packages
+  ansible.builtin.apt:
+    name:
+      - awscli
+      - ca-certificates
+      - curl
+      - docker.io
+      - docker-compose-v2
+      - nfs-common
+      - python3-docker
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure Docker is enabled and running
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Install CloudWatch Agent package
+  ansible.builtin.apt:
+    deb: https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb
+
+- name: Configure host log collection
+  ansible.builtin.copy:
+    dest: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {
+        "logs": {
+          "logs_collected": {
+            "files": {
+              "collect_list": [
+                {
+                  "file_path": "/var/log/syslog",
+                  "log_group_name": "{{ cloudwatch_log_group }}",
+                  "log_stream_name": "{instance_id}/syslog",
+                  "retention_in_days": {{ log_retention_days }}
+                },
+                {
+                  "file_path": "/var/log/drupal-bootstrap.log",
+                  "log_group_name": "{{ cloudwatch_log_group }}",
+                  "log_stream_name": "{instance_id}/bootstrap",
+                  "retention_in_days": {{ log_retention_days }}
+                }
+              ]
+            }
+          }
+        },
+        "metrics": {
+          "metrics_collected": {
+            "mem": {
+              "measurement": ["mem_used_percent"],
+              "metrics_collection_interval": 60
+            },
+            "disk": {
+              "measurement": ["used_percent"],
+              "resources": ["/"],
+              "metrics_collection_interval": 60
+            }
+          }
+        }
+      }
+
+- name: Start CloudWatch Agent
+  ansible.builtin.command:
+    argv:
+      - /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl
+      - -a
+      - fetch-config
+      - -m
+      - ec2
+      - -c
+      - file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+      - -s
+  changed_when: true

@@ -1,0 +1,14 @@
+plugin: amazon.aws.aws_ec2
+regions:
+  - eu-west-2
+filters:
+  instance-state-name: running
+  tag:Project: drupal-ha-aws
+hostnames:
+  - instance-id
+keyed_groups:
+  - key: tags.Role
+    prefix: role
+compose:
+  ansible_host: private_ip_address
+strict: true

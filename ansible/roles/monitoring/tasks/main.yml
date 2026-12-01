@@ -1,0 +1,131 @@
+---
+- name: Create monitoring configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ monitoring_compose_path }}"
+    - "{{ monitoring_compose_path }}/prometheus"
+    - "{{ monitoring_compose_path }}/prometheus/rules"
+    - "{{ monitoring_compose_path }}/blackbox"
+    - "{{ monitoring_compose_path }}/grafana/provisioning/datasources"
+    - "{{ monitoring_compose_path }}/grafana/provisioning/dashboards"
+    - "{{ monitoring_compose_path }}/grafana/dashboards"
+
+- name: Install monitoring Docker Compose definition
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ monitoring_compose_path }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_compose_path }}/prometheus/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Prometheus alert rules
+  ansible.builtin.template:
+    src: alert-rules.yml.j2
+    dest: "{{ monitoring_compose_path }}/prometheus/rules/alerts.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install CloudWatch exporter configuration
+  ansible.builtin.template:
+    src: cloudwatch-exporter.yml.j2
+    dest: "{{ monitoring_compose_path }}/cloudwatch-exporter.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Blackbox Exporter configuration
+  ansible.builtin.template:
+    src: blackbox.yml.j2
+    dest: "{{ monitoring_compose_path }}/blackbox/blackbox.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Grafana data sources
+  ansible.builtin.template:
+    src: datasources.yml.j2
+    dest: "{{ monitoring_compose_path }}/grafana/provisioning/datasources/datasources.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Grafana dashboard provisioning
+  ansible.builtin.copy:
+    dest: "{{ monitoring_compose_path }}/grafana/provisioning/dashboards/dashboard.yml"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      apiVersion: 1
+      providers:
+        - name: Drupal assignment
+          orgId: 1
+          folder: Drupal
+          type: file
+          disableDeletion: false
+          editable: false
+          options:
+            path: /var/lib/grafana/dashboards
+
+- name: Install the Drupal dashboard
+  ansible.builtin.copy:
+    src: drupal-dashboard.json
+    dest: "{{ monitoring_compose_path }}/grafana/dashboards/drupal.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write Grafana administrator password
+  ansible.builtin.copy:
+    dest: "{{ monitoring_compose_path }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+    content: "GRAFANA_ADMIN_PASSWORD={{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}\n"
+  no_log: true
+
+- name: Require Grafana administrator secret
+  ansible.builtin.assert:
+    that:
+      - lookup('env', 'GRAFANA_ADMIN_PASSWORD') | length >= 8
+    fail_msg: "Set the GRAFANA_ADMIN_PASSWORD GitHub Actions secret before deployment."
+  no_log: true
+
+- name: Start monitoring services
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_compose_path }}"
+    files:
+      - compose.yaml
+    state: present
+
+- name: Wait for Prometheus readiness
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/ready
+    status_code: 200
+  register: prometheus_ready
+  retries: 15
+  delay: 10
+  until: prometheus_ready.status == 200
+
+- name: Wait for Grafana readiness
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3000/api/health
+    status_code: 200
+  register: grafana_ready
+  retries: 15
+  delay: 10
+  until: grafana_ready.status == 200

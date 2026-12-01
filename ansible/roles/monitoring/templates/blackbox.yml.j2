@@ -1,0 +1,9 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      headers:
+        Host: "{{ trusted_host }}"
+      valid_status_codes: [200, 301, 302]

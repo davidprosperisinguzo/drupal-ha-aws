@@ -1,0 +1,26 @@
+groups:
+  - name: drupal-assignment
+    rules:
+      - alert: DrupalNodeHighCPU
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Drupal node CPU is above 80 percent.
+
+      - alert: DrupalInstanceHealthCheckFailed
+        expr: probe_success{job="drupal-http"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: A Drupal application instance failed its HTTP health probe.
+
+      - alert: DrupalDatabaseConnectionsHigh
+        expr: aws_rds_database_connections_average > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: RDS database connections exceeded the demonstration threshold.

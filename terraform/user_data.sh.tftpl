@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+exec > >(tee -a /var/log/drupal-bootstrap.log | logger -t drupal-bootstrap -s 2>/dev/console) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y awscli ca-certificates curl docker.io jq nfs-common docker-compose-v2
+systemctl enable --now docker
+
+install -d -m 0755 /opt/drupal
+echo '${compose_yaml_b64}' | base64 -d > /opt/drupal/compose.yaml
+mkdir -p /mnt/drupal-files/sites/default/files
+mount -t nfs4 -o nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2 ${efs_id}.efs.${aws_region}.amazonaws.com:/ /mnt/drupal-files
+grep -q '${efs_id}.efs.${aws_region}.amazonaws.com' /etc/fstab || \
+  echo '${efs_id}.efs.${aws_region}.amazonaws.com:/ /mnt/drupal-files nfs4 defaults,_netdev,nfsvers=4.1 0 0' >> /etc/fstab
+
+IMAGE_URI="$(aws ssm get-parameter --region '${aws_region}' --name '${image_parameter}' --query 'Parameter.Value' --output text)"
+CONFIG="$(aws ssm get-parameter --region '${aws_region}' --name '${runtime_config_parameter}' --with-decryption --query 'Parameter.Value' --output text)"
+if [[ "$IMAGE_URI" == *.dkr.ecr.*.amazonaws.com/* ]]; then
+  REGISTRY="$${IMAGE_URI%%/*}"
+  aws ecr get-login-password --region '${aws_region}' | docker login --username AWS --password-stdin "$REGISTRY"
+fi
+
+cat > /opt/drupal/.env <<EOF
+AWS_REGION=${aws_region}
+CLOUDWATCH_LOG_GROUP=${log_group}
+DRUPAL_IMAGE=$IMAGE_URI
+DRUPAL_DB_HOST=$(jq -r '.db_host' <<< "$CONFIG")
+DRUPAL_DB_NAME=$(jq -r '.db_name' <<< "$CONFIG")
+DRUPAL_DB_USERNAME=$(jq -r '.db_username' <<< "$CONFIG")
+DRUPAL_DB_PASSWORD=$(jq -r '.db_password' <<< "$CONFIG")
+DRUPAL_ADMIN_USERNAME=$(jq -r '.drupal_admin_username' <<< "$CONFIG")
+DRUPAL_ADMIN_PASSWORD=$(jq -r '.drupal_admin_password' <<< "$CONFIG")
+DRUPAL_ADMIN_EMAIL=$(jq -r '.drupal_admin_email' <<< "$CONFIG")
+DRUPAL_HASH_SALT=$(jq -r '.drupal_hash_salt' <<< "$CONFIG")
+DRUPAL_TRUSTED_HOST=$(jq -r '.trusted_host' <<< "$CONFIG")
+EOF
+chmod 0600 /opt/drupal/.env
+
+cat > /etc/docker/daemon.json <<'EOF'
+{"log-driver":"awslogs","log-opts":{"awslogs-region":"${aws_region}","awslogs-group":"${log_group}","awslogs-create-group":"false","tag":"{{.Name}}"}}
+EOF
+systemctl restart docker
+
+cd /opt/drupal
+docker compose pull
+docker compose up -d

@@ -1,0 +1,41 @@
+services:
+  drupal:
+    image: ${DRUPAL_IMAGE:?DRUPAL_IMAGE must be set}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    environment:
+      DRUPAL_DB_HOST: ${DRUPAL_DB_HOST:?DRUPAL_DB_HOST must be set}
+      DRUPAL_DB_NAME: ${DRUPAL_DB_NAME:?DRUPAL_DB_NAME must be set}
+      DRUPAL_DB_USERNAME: ${DRUPAL_DB_USERNAME:?DRUPAL_DB_USERNAME must be set}
+      DRUPAL_DB_PASSWORD: ${DRUPAL_DB_PASSWORD:?DRUPAL_DB_PASSWORD must be set}
+      DRUPAL_ADMIN_USERNAME: ${DRUPAL_ADMIN_USERNAME:?DRUPAL_ADMIN_USERNAME must be set}
+      DRUPAL_ADMIN_PASSWORD: ${DRUPAL_ADMIN_PASSWORD:?DRUPAL_ADMIN_PASSWORD must be set}
+      DRUPAL_ADMIN_EMAIL: ${DRUPAL_ADMIN_EMAIL:?DRUPAL_ADMIN_EMAIL must be set}
+      DRUPAL_HASH_SALT: ${DRUPAL_HASH_SALT:?DRUPAL_HASH_SALT must be set}
+      DRUPAL_TRUSTED_HOST: ${DRUPAL_TRUSTED_HOST:?DRUPAL_TRUSTED_HOST must be set}
+    volumes:
+      - /mnt/drupal-files/sites/default/files:/opt/drupal/web/sites/default/files
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?AWS_REGION must be set}
+        awslogs-group: ${CLOUDWATCH_LOG_GROUP:?CLOUDWATCH_LOG_GROUP must be set}
+        awslogs-create-group: "false"
+        tag: "{{.Name}}"
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.9.1
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - "--path.rootfs=/host"
+    volumes:
+      - "/:/host:ro,rslave"

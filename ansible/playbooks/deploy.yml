@@ -1,0 +1,41 @@
+---
+- name: Configure application hosts
+  hosts: role_app
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - common
+    - app_host
+
+- name: Deploy Drupal release to application hosts
+  hosts: role_app
+  become: true
+  gather_facts: false
+  serial: 1
+  roles:
+    - drupal_deploy
+
+- name: Configure Prometheus and Grafana
+  hosts: role_monitoring
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - monitoring
+
+- name: Verify the Drupal endpoint through the ALB
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Wait for Drupal to return a successful HTTP response
+      ansible.builtin.uri:
+        url: "{{ application_url }}"
+        method: GET
+        status_code: [200, 301, 302]
+        return_content: false
+      register: drupal_response
+      retries: 20
+      delay: 15
+      until: drupal_response.status in [200, 301, 302]

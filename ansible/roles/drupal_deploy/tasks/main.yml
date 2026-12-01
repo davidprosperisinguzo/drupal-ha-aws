@@ -1,0 +1,47 @@
+---
+- name: Require an immutable image URI
+  ansible.builtin.assert:
+    that:
+      - drupal_image_uri is defined
+      - drupal_image_uri is match('^[0-9]+\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/.+:[0-9a-f]{40}$')
+    fail_msg: "Pass the commit-SHA-tagged ECR image URI as drupal_image_uri."
+
+- name: Update the desired Drupal image in the instance Compose environment
+  ansible.builtin.lineinfile:
+    path: "{{ drupal_compose_path }}/.env"
+    regexp: "^DRUPAL_IMAGE="
+    line: "DRUPAL_IMAGE='{{ drupal_image_uri }}'"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Pull the release image and recreate Drupal
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - pull
+      - drupal
+    chdir: "{{ drupal_compose_path }}"
+  changed_when: true
+
+- name: Recreate Drupal from the selected release image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - up
+      - -d
+      - --force-recreate
+      - drupal
+    chdir: "{{ drupal_compose_path }}"
+  changed_when: true
+
+- name: Wait for Drupal's local health endpoint
+  ansible.builtin.uri:
+    url: http://127.0.0.1/
+    status_code: [200, 301, 302]
+  register: local_drupal_response
+  retries: 20
+  delay: 10
+  until: local_drupal_response.status in [200, 301, 302]

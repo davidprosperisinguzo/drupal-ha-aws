@@ -1,0 +1,34 @@
+# Terraform local data and secrets
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+terraform/backend.hcl
+terraform/bootstrap/terraform.tfstate*
+
+# Ansible runtime data and secrets
+ansible/inventory.ini
+*.retry
+.vault_pass
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Generated evidence and assignment deliverables
+/screenshots/
+/deliverables/*.docx
+/deliverables/*.pptx
+/deliverables/*.pdf
+
+# Tool and editor artifacts
+.DS_Store
+.vscode/
+__pycache__/
+docs/
+learnings/

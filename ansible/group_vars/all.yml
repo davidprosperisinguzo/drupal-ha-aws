@@ -1,0 +1,13 @@
+ansible_connection: amazon.aws.aws_ssm
+ansible_user: ubuntu
+ansible_aws_ssm_region: eu-west-2
+ansible_aws_ssm_bucket_name: "{{ lookup('env', 'ANSIBLE_SSM_BUCKET') }}"
+ansible_aws_ssm_bucket_sse_mode: AES256
+
+aws_region: eu-west-2
+project_name: drupal-ha-aws
+monitoring_log_group: /drupal-ha-aws/monitoring
+application_log_group: /drupal-ha-aws/application
+efs_mount_path: /mnt/drupal-files
+drupal_compose_path: /opt/drupal
+monitoring_compose_path: /opt/monitoring

@@ -1,0 +1,4 @@
+aws_region        = "eu-west-2"
+state_bucket_name = "replace-with-a-globally-unique-drupal-state-bucket"
+ansible_transfer_bucket_name = "replace-with-a-globally-unique-ansible-transfer-bucket"
+github_repository = "owner/drupal-ha-aws"

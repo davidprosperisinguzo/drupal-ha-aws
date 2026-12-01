@@ -1,0 +1,27 @@
+---
+- name: Ensure shared upload directory exists
+  ansible.builtin.file:
+    path: "{{ efs_mount_path }}/sites/default/files"
+    state: directory
+    owner: 33
+    group: 33
+    mode: "0775"
+
+- name: Mount shared Drupal uploads
+  ansible.posix.mount:
+    path: "{{ efs_mount_path }}"
+    src: "{{ efs_id }}.efs.{{ aws_region }}.amazonaws.com:/"
+    fstype: nfs4
+    opts: "nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,_netdev"
+    state: mounted
+
+- name: Verify the bootstrap Compose deployment exists
+  ansible.builtin.stat:
+    path: "{{ drupal_compose_path }}/compose.yaml"
+  register: compose_file
+
+- name: Fail explicitly if cloud-init did not install the Compose definition
+  ansible.builtin.assert:
+    that:
+      - compose_file.stat.exists
+    fail_msg: "Drupal Compose file is missing; inspect /var/log/cloud-init-output.log and the instance profile."

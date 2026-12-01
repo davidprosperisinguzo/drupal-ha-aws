@@ -1,0 +1,13 @@
+region: {{ aws_region }}
+metrics:
+  - aws_namespace: AWS/RDS
+    aws_metric_name: DatabaseConnections
+    aws_dimensions:
+      - DBInstanceIdentifier
+    aws_dimension_select:
+      DBInstanceIdentifier:
+        - "{{ db_instance_identifier }}"
+    aws_statistics:
+      - Average
+      - Maximum
+    aws_period: 60
