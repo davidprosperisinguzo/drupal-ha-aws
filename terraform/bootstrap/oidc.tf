@@ -160,11 +160,13 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DeleteVpc",
           "ec2:DescribeAccountAttributes",
           "ec2:DescribeAddresses",
+          "ec2:DescribeAddressesAttribute",
           "ec2:DescribeAvailabilityZones",
           "ec2:DescribeInstanceCreditSpecifications",
           "ec2:DescribeInstanceStatus",
           "ec2:DescribeImages",
           "ec2:DescribeIamInstanceProfileAssociations",
+          "ec2:DescribeInstanceTypes",
           "ec2:DescribeInternetGateways",
           "ec2:DescribeLaunchTemplateVersions",
           "ec2:DescribeLaunchTemplates",
@@ -383,6 +385,12 @@ resource "aws_iam_role_policy" "terraform" {
           "ssm:RemoveTagsFromResource"
         ]
         Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/drupal-ha-aws/*"
+      },
+      {
+        Sid      = "DescribeSSMParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:DescribeParameters"]
+        Resource = "*"
       },
       {
         Sid    = "ManageProjectRoles"
