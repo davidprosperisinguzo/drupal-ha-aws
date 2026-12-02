@@ -4,6 +4,10 @@ data "aws_kms_alias" "rds" {
   name = "alias/aws/rds"
 }
 
+data "aws_kms_alias" "secretsmanager" {
+  name = "alias/aws/secretsmanager"
+}
+
 locals {
   state_bucket_arn        = "arn:aws:s3:::${var.state_bucket_name}"
   github_oidc_arn         = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
@@ -285,6 +289,23 @@ resource "aws_iam_role_policy" "terraform" {
         Effect   = "Allow"
         Action   = ["kms:CreateGrant"]
         Resource = data.aws_kms_alias.rds.target_key_arn
+        Condition = {
+          Bool = {
+            "kms:GrantIsForAWSResource" = "true"
+          }
+        }
+      },
+      {
+        Sid      = "RDSSecretsManagerKMSDescribeKey"
+        Effect   = "Allow"
+        Action   = ["kms:DescribeKey"]
+        Resource = data.aws_kms_alias.secretsmanager.target_key_arn
+      },
+      {
+        Sid      = "RDSSecretsManagerKMSGrantForAWSResource"
+        Effect   = "Allow"
+        Action   = ["kms:CreateGrant"]
+        Resource = data.aws_kms_alias.secretsmanager.target_key_arn
         Condition = {
           Bool = {
             "kms:GrantIsForAWSResource" = "true"

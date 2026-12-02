@@ -6,7 +6,6 @@ locals {
   }
   ecr_repository_arn        = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}/drupal"
   application_log_group_arn = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/${var.project_name}/application"
-  rds_kms_alias_arn         = "arn:aws:kms:${var.aws_region}:${data.aws_caller_identity.current.account_id}:alias/aws/rds"
 }
 
 module "networking" {
@@ -43,7 +42,6 @@ module "database" {
   allocated_storage     = var.db_allocated_storage
   db_name               = var.db_name
   username              = var.db_username
-  kms_key_arn           = local.rds_kms_alias_arn
   tags                  = local.common_tags
 }
 

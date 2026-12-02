@@ -1,3 +1,11 @@
+data "aws_kms_key" "rds" {
+  key_id = "alias/aws/rds"
+}
+
+data "aws_kms_key" "secretsmanager" {
+  key_id = "alias/aws/secretsmanager"
+}
+
 resource "aws_security_group" "database" {
   name        = "${var.project_name}-database"
   description = "MySQL access from Drupal application hosts only"
@@ -28,27 +36,28 @@ resource "aws_db_subnet_group" "this" {
 }
 
 resource "aws_db_instance" "this" {
-  identifier                  = "${var.project_name}-db"
-  engine                      = "mysql"
-  engine_version              = "8.0.46"
-  instance_class              = var.instance_class
-  allocated_storage           = var.allocated_storage
-  db_name                     = var.db_name
-  username                    = var.username
-  manage_master_user_password = true
-  port                        = 3306
-  db_subnet_group_name        = aws_db_subnet_group.this.name
-  vpc_security_group_ids      = [aws_security_group.database.id]
-  publicly_accessible         = false
-  multi_az                    = false
-  storage_encrypted           = true
-  kms_key_id                  = var.kms_key_arn
-  backup_retention_period     = 1
-  copy_tags_to_snapshot       = true
-  auto_minor_version_upgrade  = true
-  deletion_protection         = false
-  skip_final_snapshot         = true
-  apply_immediately           = true
-  tags                        = merge(var.tags, { Name = "${var.project_name}-db" })
+  identifier                    = "${var.project_name}-db"
+  engine                        = "mysql"
+  engine_version                = "8.0.46"
+  instance_class                = var.instance_class
+  allocated_storage             = var.allocated_storage
+  db_name                       = var.db_name
+  username                      = var.username
+  manage_master_user_password   = true
+  port                          = 3306
+  db_subnet_group_name          = aws_db_subnet_group.this.name
+  vpc_security_group_ids        = [aws_security_group.database.id]
+  publicly_accessible           = false
+  multi_az                      = false
+  storage_encrypted             = true
+  kms_key_id                    = data.aws_kms_key.rds.arn
+  master_user_secret_kms_key_id = data.aws_kms_key.secretsmanager.arn
+  backup_retention_period       = 1
+  copy_tags_to_snapshot         = true
+  auto_minor_version_upgrade    = true
+  deletion_protection           = false
+  skip_final_snapshot           = true
+  apply_immediately             = true
+  tags                          = merge(var.tags, { Name = "${var.project_name}-db" })
 }
 
