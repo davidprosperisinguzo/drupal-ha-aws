@@ -1,5 +1,9 @@
 data "aws_caller_identity" "current" {}
 
+data "aws_kms_alias" "rds" {
+  name = "alias/aws/rds"
+}
+
 locals {
   state_bucket_arn        = "arn:aws:s3:::${var.state_bucket_name}"
   github_oidc_arn         = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
@@ -80,6 +84,7 @@ resource "aws_iam_role_policy" "terraform" {
           "s3:GetBucketVersioning",
           "s3:GetBucketWebsite",
           "s3:GetAccelerateConfiguration",
+          "s3:GetReplicationConfiguration",
           "s3:ListBucket",
           "s3:ListBucketVersions",
           "s3:PutBucketOwnershipControls",
@@ -150,6 +155,7 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DescribeSecurityGroupRules",
           "ec2:DescribeSubnets",
           "ec2:DescribeTags",
+          "ec2:DescribeInstances",
           "ec2:DescribeVpcAttribute",
           "ec2:DescribeVpcs",
           "ec2:DetachInternetGateway",
@@ -207,6 +213,7 @@ resource "aws_iam_role_policy" "terraform" {
           "elasticloadbalancing:DescribeTags",
           "elasticloadbalancing:DescribeTargetGroups",
           "elasticloadbalancing:ModifyLoadBalancerAttributes",
+          "elasticloadbalancing:ModifyTargetGroupAttributes",
           "elasticloadbalancing:RemoveTags"
         ]
         Resource = "*"
@@ -238,12 +245,30 @@ resource "aws_iam_role_policy" "terraform" {
           "ecr:BatchDeleteImage",
           "ecr:DeleteRepository",
           "ecr:DescribeRepositories",
+          "ecr:ListTagsForResource",
           "ecr:PutImageScanningConfiguration",
           "ecr:PutImageTagMutability",
           "ecr:TagResource",
           "ecr:UntagResource"
         ]
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/drupal-ha-aws/*"
+      },
+      {
+        Sid      = "RDSKMSDescribeKey"
+        Effect   = "Allow"
+        Action   = ["kms:DescribeKey"]
+        Resource = data.aws_kms_alias.rds.target_key_arn
+      },
+      {
+        Sid      = "RDSKMSGrantForAWSResource"
+        Effect   = "Allow"
+        Action   = ["kms:CreateGrant"]
+        Resource = data.aws_kms_alias.rds.target_key_arn
+        Condition = {
+          Bool = {
+            "kms:GrantIsForAWSResource" = "true"
+          }
+        }
       },
       {
         Sid    = "RDS"
