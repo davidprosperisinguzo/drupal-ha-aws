@@ -42,6 +42,7 @@ resource "aws_db_instance" "this" {
   publicly_accessible         = false
   multi_az                    = false
   storage_encrypted           = true
+  kms_key_id                  = var.kms_key_arn
   backup_retention_period     = 1
   copy_tags_to_snapshot       = true
   auto_minor_version_upgrade  = true

@@ -38,6 +38,11 @@ variable "username" {
   type        = string
 }
 
+variable "kms_key_arn" {
+  description = "ARN of the KMS key used to encrypt the RDS instance."
+  type        = string
+}
+
 variable "tags" {
   description = "Common tags applied to resources."
   type        = map(string)
