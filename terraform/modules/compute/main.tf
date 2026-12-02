@@ -309,12 +309,12 @@ resource "aws_iam_role_policy" "github_actions" {
       },
       {
         Effect   = "Allow"
-        Action   = ["ssm:GetParameter", "ssm:PutParameter"]
+        Action   = ["ssm:PutParameter"]
         Resource = [local.runtime_parameter_arn, local.image_parameter_arn]
       },
       {
         Effect   = "Allow"
-        Action   = ["kms:Decrypt", "kms:Encrypt"]
+        Action   = ["kms:Encrypt"]
         Resource = "*"
         Condition = {
           StringEquals = {

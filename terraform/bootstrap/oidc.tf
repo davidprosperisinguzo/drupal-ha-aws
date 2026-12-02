@@ -14,6 +14,19 @@ locals {
   github_repository_name  = split("/", var.github_repository)[1]
   github_repository_owner = split("/", var.github_repository)[0]
   github_oidc_subject     = "repo:${local.github_repository_owner}@${var.github_owner_id}/${local.github_repository_name}@${var.github_repository_id}:environment:production"
+  project_role_arns = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-app",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-monitoring",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-github-actions"
+  ]
+  instance_role_arns = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-app",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-monitoring"
+  ]
+  instance_profile_arns = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/drupal-ha-aws-app",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/drupal-ha-aws-monitoring"
+  ]
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -147,13 +160,11 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DeleteVpc",
           "ec2:DescribeAccountAttributes",
           "ec2:DescribeAddresses",
-          "ec2:DescribeAddressesAttribute",
           "ec2:DescribeAvailabilityZones",
           "ec2:DescribeInstanceCreditSpecifications",
           "ec2:DescribeInstanceStatus",
           "ec2:DescribeImages",
           "ec2:DescribeIamInstanceProfileAssociations",
-          "ec2:DescribeInstanceTypes",
           "ec2:DescribeInternetGateways",
           "ec2:DescribeLaunchTemplateVersions",
           "ec2:DescribeLaunchTemplates",
@@ -178,18 +189,11 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:ModifyVpcAttribute",
           "ec2:RunInstances",
           "ec2:TerminateInstances",
-          "ec2:CreateVolume",
-          "ec2:DeleteVolume",
-          "ec2:DescribeVolumes",
-          "ec2:AttachVolume",
-          "ec2:DetachVolume",
           "ec2:ReleaseAddress",
           "ec2:ReplaceIamInstanceProfileAssociation",
           "ec2:ReplaceRoute",
           "ec2:RevokeSecurityGroupEgress",
-          "ec2:RevokeSecurityGroupIngress",
-          "ec2:StartInstances",
-          "ec2:StopInstances"
+          "ec2:RevokeSecurityGroupIngress"
         ]
         Resource = "*"
       },
@@ -302,15 +306,13 @@ resource "aws_iam_role_policy" "terraform" {
         Resource = data.aws_kms_alias.secretsmanager.target_key_arn
       },
       {
-        Sid      = "RDSSecretsManagerKMSGrantForAWSResource"
-        Effect   = "Allow"
-        Action   = ["kms:CreateGrant"]
-        Resource = data.aws_kms_alias.secretsmanager.target_key_arn
-        Condition = {
-          Bool = {
-            "kms:GrantIsForAWSResource" = "true"
-          }
-        }
+        Sid    = "RDSManagedMasterSecret"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:CreateSecret",
+          "secretsmanager:TagResource"
+        ]
+        Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:rds!db-*"
       },
       {
         Sid    = "RDS"
@@ -360,7 +362,6 @@ resource "aws_iam_role_policy" "terraform" {
           "sns:GetSubscriptionAttributes",
           "sns:ListSubscriptionsByTopic",
           "sns:ListTagsForResource",
-          "sns:ListTopics",
           "sns:SetTopicAttributes",
           "sns:Subscribe",
           "sns:SetSubscriptionAttributes",
@@ -384,54 +385,54 @@ resource "aws_iam_role_policy" "terraform" {
         Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/drupal-ha-aws/*"
       },
       {
-        Sid      = "DescribeSSMParameters"
-        Effect   = "Allow"
-        Action   = ["ssm:DescribeParameters"]
-        Resource = "*"
-      },
-      {
-        Sid    = "ManageProjectIAM"
+        Sid    = "ManageProjectRoles"
         Effect = "Allow"
         Action = [
-          "iam:AddRoleToInstanceProfile",
-          "iam:AttachRolePolicy",
-          "iam:CreateInstanceProfile",
           "iam:CreateRole",
-          "iam:DeleteInstanceProfile",
           "iam:DeleteRole",
           "iam:DeleteRolePolicy",
-          "iam:DetachRolePolicy",
-          "iam:GetInstanceProfile",
           "iam:GetRole",
           "iam:GetRolePolicy",
           "iam:ListAttachedRolePolicies",
           "iam:ListInstanceProfilesForRole",
           "iam:ListRolePolicies",
-          "iam:PassRole",
           "iam:PutRolePolicy",
-          "iam:RemoveRoleFromInstanceProfile",
           "iam:TagRole",
-          "iam:TagInstanceProfile",
           "iam:UntagRole",
-          "iam:UntagInstanceProfile",
           "iam:UpdateAssumeRolePolicy"
         ]
-        Resource = [
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-*",
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/drupal-ha-aws-*"
+        Resource = local.project_role_arns
+      },
+      {
+        Sid      = "AttachOnlySSMManagedPolicyToInstanceRoles"
+        Effect   = "Allow"
+        Action   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+        Resource = local.instance_role_arns
+        Condition = {
+          StringEquals = {
+            "iam:PolicyARN" = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+          }
+        }
+      },
+      {
+        Sid    = "ManageProjectInstanceProfiles"
+        Effect = "Allow"
+        Action = [
+          "iam:AddRoleToInstanceProfile",
+          "iam:CreateInstanceProfile",
+          "iam:DeleteInstanceProfile",
+          "iam:GetInstanceProfile",
+          "iam:RemoveRoleFromInstanceProfile",
+          "iam:TagInstanceProfile",
+          "iam:UntagInstanceProfile"
         ]
+        Resource = local.instance_profile_arns
       },
       {
         Sid    = "ReadIAMMetadata"
         Effect = "Allow"
         Action = [
-          "iam:GetOpenIDConnectProvider",
-          "iam:ListAttachedRolePolicies",
-          "iam:ListInstanceProfiles",
-          "iam:ListInstanceProfilesForRole",
-          "iam:ListOpenIDConnectProviders",
-          "iam:ListRolePolicies",
-          "iam:ListRoles"
+          "iam:ListOpenIDConnectProviders"
         ]
         Resource = "*"
       },
@@ -442,13 +443,10 @@ resource "aws_iam_role_policy" "terraform" {
         Resource = local.github_oidc_arn
       },
       {
-        Sid    = "PassProjectRolesToEC2"
-        Effect = "Allow"
-        Action = ["iam:PassRole"]
-        Resource = [
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-app",
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/drupal-ha-aws-monitoring"
-        ]
+        Sid      = "PassProjectRolesToEC2"
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
+        Resource = local.instance_role_arns
         Condition = {
           StringEquals = {
             "iam:PassedToService" = "ec2.amazonaws.com"

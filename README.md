@@ -40,3 +40,15 @@ deliverables/    Generated DOCX/PPTX/PDF; ignored by Git
 8. Capture screenshots and complete the report/presentation, then run the **Destroy Drupal Infrastructure** workflow from GitHub Actions and enter `DESTROY` when prompted. It removes the main Terraform stack but preserves the bootstrap state bucket and OIDC role.
 
 See [docs/SETUP.md](docs/SETUP.md) for detailed prerequisites and commands. Do not apply infrastructure until expected AWS charges and cleanup are understood.
+
+## GitHub Actions AWS roles
+
+The workflows use separate roles for infrastructure changes and application deployment:
+
+| Role | Used by | Scope |
+| --- | --- | --- |
+| `drupal-ha-aws-terraform` | Terraform and destroy jobs | Remote Terraform state; lifecycle operations for the VPC, EC2/Auto Scaling, load balancer, EFS, RDS, ECR, S3 transfer bucket, logs, alarms, SSM parameters, and the stack's IAM roles. RDS-managed database secrets are limited to the `rds!db-*` secret names. |
+| `drupal-ha-aws-github-actions` | Image/config publishing, Ansible, and verification jobs | Push the Drupal image; retrieve the RDS secret; publish SSM parameters; scale the app group; connect to instances through Systems Manager; transfer Ansible files; and check load-balancer health. |
+| `drupal-ha-aws-app` and `drupal-ha-aws-monitoring` instance roles | EC2 workloads | Runtime access for SSM, application image/config/log access, and monitoring. These are not assumed by GitHub Actions. |
+
+Both GitHub roles trust only this repository's `production` environment subject. The workflows request `id-token: write` only for jobs that assume one of those roles. If bootstrap IAM permissions change, rerun `bash terraform/bootstrap/setup.sh` with an AWS identity authorized to update the bootstrap resources before rerunning deployment; changes under `terraform/bootstrap/**` are intentionally excluded from the application deployment trigger.
