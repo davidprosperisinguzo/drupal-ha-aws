@@ -116,6 +116,7 @@ resource "aws_iam_role_policy" "terraform" {
         Effect = "Allow"
         Action = [
           "ec2:AllocateAddress",
+          "ec2:AssociateIamInstanceProfile",
           "ec2:AssociateRouteTable",
           "ec2:AttachInternetGateway",
           "ec2:AuthorizeSecurityGroupEgress",
@@ -145,7 +146,9 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DescribeAddressesAttribute",
           "ec2:DescribeAvailabilityZones",
           "ec2:DescribeInstanceCreditSpecifications",
+          "ec2:DescribeInstanceStatus",
           "ec2:DescribeImages",
+          "ec2:DescribeIamInstanceProfileAssociations",
           "ec2:DescribeInstanceTypes",
           "ec2:DescribeInternetGateways",
           "ec2:DescribeLaunchTemplateVersions",
@@ -163,6 +166,9 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DescribeVpcs",
           "ec2:DetachInternetGateway",
           "ec2:DisassociateRouteTable",
+          "ec2:DisassociateIamInstanceProfile",
+          "ec2:ModifyInstanceAttribute",
+          "ec2:ModifyInstanceMetadataOptions",
           "ec2:ModifyLaunchTemplate",
           "ec2:ModifySubnetAttribute",
           "ec2:ModifyVpcAttribute",
@@ -174,9 +180,12 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:AttachVolume",
           "ec2:DetachVolume",
           "ec2:ReleaseAddress",
+          "ec2:ReplaceIamInstanceProfileAssociation",
           "ec2:ReplaceRoute",
           "ec2:RevokeSecurityGroupEgress",
-          "ec2:RevokeSecurityGroupIngress"
+          "ec2:RevokeSecurityGroupIngress",
+          "ec2:StartInstances",
+          "ec2:StopInstances"
         ]
         Resource = "*"
       },
@@ -210,15 +219,22 @@ resource "aws_iam_role_policy" "terraform" {
           "elasticloadbalancing:DeleteListener",
           "elasticloadbalancing:DeleteLoadBalancer",
           "elasticloadbalancing:DeleteTargetGroup",
+          "elasticloadbalancing:DescribeListenerAttributes",
+          "elasticloadbalancing:DescribeTargetHealth",
           "elasticloadbalancing:DescribeTargetGroupAttributes",
           "elasticloadbalancing:DescribeListeners",
           "elasticloadbalancing:DescribeLoadBalancerAttributes",
           "elasticloadbalancing:DescribeLoadBalancers",
           "elasticloadbalancing:DescribeTags",
           "elasticloadbalancing:DescribeTargetGroups",
+          "elasticloadbalancing:ModifyListener",
+          "elasticloadbalancing:ModifyListenerAttributes",
           "elasticloadbalancing:ModifyLoadBalancerAttributes",
+          "elasticloadbalancing:ModifyTargetGroup",
           "elasticloadbalancing:ModifyTargetGroupAttributes",
-          "elasticloadbalancing:RemoveTags"
+          "elasticloadbalancing:RemoveTags",
+          "elasticloadbalancing:SetSecurityGroups",
+          "elasticloadbalancing:SetSubnets"
         ]
         Resource = "*"
       },
@@ -234,6 +250,7 @@ resource "aws_iam_role_policy" "terraform" {
           "elasticfilesystem:DescribeLifecycleConfiguration",
           "elasticfilesystem:DescribeMountTargets",
           "elasticfilesystem:DescribeMountTargetSecurityGroups",
+          "elasticfilesystem:ModifyMountTargetSecurityGroups",
           "elasticfilesystem:PutLifecycleConfiguration",
           "elasticfilesystem:TagResource",
           "elasticfilesystem:UpdateFileSystem",
@@ -319,11 +336,13 @@ resource "aws_iam_role_policy" "terraform" {
           "sns:CreateTopic",
           "sns:DeleteTopic",
           "sns:GetTopicAttributes",
+          "sns:GetSubscriptionAttributes",
           "sns:ListSubscriptionsByTopic",
           "sns:ListTagsForResource",
           "sns:ListTopics",
           "sns:SetTopicAttributes",
           "sns:Subscribe",
+          "sns:SetSubscriptionAttributes",
           "sns:TagResource",
           "sns:Unsubscribe",
           "sns:UntagResource"
@@ -373,6 +392,7 @@ resource "aws_iam_role_policy" "terraform" {
           "iam:TagRole",
           "iam:TagInstanceProfile",
           "iam:UntagRole",
+          "iam:UntagInstanceProfile",
           "iam:UpdateAssumeRolePolicy"
         ]
         Resource = [
