@@ -144,6 +144,7 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DescribeAddresses",
           "ec2:DescribeAddressesAttribute",
           "ec2:DescribeAvailabilityZones",
+          "ec2:DescribeInstanceCreditSpecifications",
           "ec2:DescribeImages",
           "ec2:DescribeInstanceTypes",
           "ec2:DescribeInternetGateways",
