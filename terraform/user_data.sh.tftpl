@@ -5,7 +5,11 @@ exec > >(tee -a /var/log/drupal-bootstrap.log | logger -t drupal-bootstrap -s 2>
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y awscli ca-certificates curl docker.io jq nfs-common docker-compose-v2
+apt-get install -y ca-certificates curl docker.io jq nfs-common docker-compose-v2 unzip
+curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp
+/tmp/aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
+rm -rf /tmp/aws /tmp/awscliv2.zip
 systemctl enable --now docker
 
 install -d -m 0755 /opt/drupal
