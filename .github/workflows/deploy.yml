@@ -201,7 +201,7 @@ jobs:
     name: Publish image and runtime configuration
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -324,6 +324,42 @@ jobs:
             echo "The Auto Scaling Group did not start two instances across two Availability Zones." >&2
             exit 1
           fi
+
+      - name: Refresh application instances with the current deployment
+        run: |
+          set -euo pipefail
+          refresh_id="$(aws autoscaling start-instance-refresh \
+            --region "$AWS_REGION" \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --strategy Rolling \
+            --preferences '{"MinHealthyPercentage":50,"MaxHealthyPercentage":150,"InstanceWarmup":600}' \
+            --query InstanceRefreshId --output text)"
+          if [[ -z "$refresh_id" || "$refresh_id" == "None" ]]; then
+            echo "AWS did not return an Auto Scaling instance refresh ID." >&2
+            exit 1
+          fi
+
+          refresh_status=""
+          for attempt in $(seq 1 120); do
+            refresh_status="$(aws autoscaling describe-instance-refreshes \
+              --region "$AWS_REGION" \
+              --auto-scaling-group-name "$ASG_NAME" \
+              --instance-refresh-ids "$refresh_id" \
+              --query 'InstanceRefreshes[0].Status' --output text)"
+            case "$refresh_status" in
+              Successful)
+                echo "Application instances now use the current deployment."
+                exit 0
+                ;;
+              Failed|Cancelled|RollbackSuccessful|RollbackFailed)
+                echo "Auto Scaling instance refresh ended with status: $refresh_status" >&2
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
+          echo "Auto Scaling instance refresh did not complete before the timeout (status: $refresh_status)." >&2
+          exit 1
 
     outputs:
       image_uri: ${{ steps.image.outputs.image_uri }}
