@@ -376,7 +376,8 @@ jobs:
         run: |
           set -euo pipefail
           ansible_vars="$RUNNER_TEMP/ansible-vars.json"
-          trap 'rm -f "$ansible_vars"' EXIT
+          inventory_file="$RUNNER_TEMP/ansible-inventory.json"
+          trap 'rm -f "$ansible_vars" "$inventory_file"' EXIT
           python - "$ansible_vars" <<'PY'
           import json
           import os
@@ -397,6 +398,25 @@ jobs:
           PY
           chmod 0600 "$ansible_vars"
           cd ansible
+          ansible-inventory -i inventory.aws_ec2.yml --list > "$inventory_file"
+          python - "$inventory_file" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1]) as inventory_file:
+              inventory = json.load(inventory_file)
+
+          missing_groups = [
+              group
+              for group in ("role_app", "role_monitoring")
+              if not inventory.get(group, {}).get("hosts")
+          ]
+          if missing_groups:
+              raise SystemExit(
+                  "AWS inventory did not find hosts in required groups: "
+                  + ", ".join(missing_groups)
+              )
+          PY
           ansible-playbook -i inventory.aws_ec2.yml playbooks/deploy.yml \
             -e "@$ansible_vars"
 
