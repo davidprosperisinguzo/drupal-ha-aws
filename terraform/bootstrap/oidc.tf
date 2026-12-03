@@ -61,6 +61,11 @@ resource "aws_iam_role" "terraform" {
   }
 }
 
+resource "aws_iam_role_policy_attachment" "terraform_power_user" {
+  role       = aws_iam_role.terraform.name
+  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+}
+
 resource "aws_iam_role_policy" "terraform" {
   name = "drupal-ha-aws-terraform-provisioning"
   role = aws_iam_role.terraform.id
@@ -172,6 +177,7 @@ resource "aws_iam_role_policy" "terraform" {
           "ec2:DescribeLaunchTemplates",
           "ec2:DescribeNatGateways",
           "ec2:DescribeNetworkInterfaces",
+          "ec2:DescribeVolumes",
           "ec2:DescribeRouteTables",
           "ec2:DescribeSecurityGroups",
           "ec2:DescribeSecurityGroupRules",
