@@ -339,6 +339,7 @@ resource "aws_iam_role_policy" "github_actions" {
           "ec2:DescribeInstances",
           "ec2:DescribeAvailabilityZones",
           "autoscaling:DescribeAutoScalingGroups",
+          "autoscaling:CancelInstanceRefresh",
           "autoscaling:DescribeInstanceRefreshes",
           "autoscaling:DescribeScalingActivities",
           "autoscaling:StartInstanceRefresh",

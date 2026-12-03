@@ -245,7 +245,12 @@ jobs:
         run: |
           set -euo pipefail
           image_uri="$ECR_REPOSITORY_URL:$GITHUB_SHA"
-          if aws ecr describe-images --repository-name "${ECR_REPOSITORY_URL##*/}" \
+          repository_name="${ECR_REPOSITORY_URL#*/}"
+          if [[ "$repository_name" == "$ECR_REPOSITORY_URL" || -z "$repository_name" ]]; then
+            echo "Could not derive the ECR repository name from ECR_REPOSITORY_URL." >&2
+            exit 1
+          fi
+          if aws ecr describe-images --repository-name "$repository_name" \
             --image-ids imageTag="$GITHUB_SHA" --region "$AWS_REGION" >/dev/null 2>&1; then
             echo "Image for this commit already exists; reusing it."
           else
@@ -328,6 +333,43 @@ jobs:
       - name: Refresh application instances with the current deployment
         run: |
           set -euo pipefail
+          existing_refreshes="$(aws autoscaling describe-instance-refreshes \
+            --region "$AWS_REGION" \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --max-records 20 \
+            --output json)"
+          previous_refresh_id="$(jq -r '[.InstanceRefreshes[] | select(.Status == "Pending" or .Status == "InProgress" or .Status == "Cancelling" or .Status == "RollbackInProgress")][0].InstanceRefreshId // empty' <<< "$existing_refreshes")"
+          previous_refresh_status="$(jq -r '[.InstanceRefreshes[] | select(.Status == "Pending" or .Status == "InProgress" or .Status == "Cancelling" or .Status == "RollbackInProgress")][0].Status // empty' <<< "$existing_refreshes")"
+          if [[ -n "$previous_refresh_id" ]]; then
+            echo "Cancelling orphaned instance refresh $previous_refresh_id before applying this deployment."
+            if [[ "$previous_refresh_status" != "Cancelling" ]]; then
+              aws autoscaling cancel-instance-refresh \
+                --region "$AWS_REGION" \
+                --auto-scaling-group-name "$ASG_NAME" \
+                --no-wait-for-transitioning-instances >/dev/null
+            fi
+            for attempt in $(seq 1 30); do
+              previous_refresh_status="$(aws autoscaling describe-instance-refreshes \
+                --region "$AWS_REGION" \
+                --auto-scaling-group-name "$ASG_NAME" \
+                --instance-refresh-ids "$previous_refresh_id" \
+                --query 'InstanceRefreshes[0].Status' --output text)"
+              case "$previous_refresh_status" in
+                Cancelled|Successful|Failed|RollbackSuccessful|RollbackFailed)
+                  break
+                  ;;
+              esac
+              sleep 2
+            done
+            case "$previous_refresh_status" in
+              Cancelled|Successful|Failed|RollbackSuccessful|RollbackFailed) ;;
+              *)
+                echo "Previous instance refresh did not stop (status: $previous_refresh_status)." >&2
+                exit 1
+                ;;
+            esac
+          fi
+
           refresh_id="$(aws autoscaling start-instance-refresh \
             --region "$AWS_REGION" \
             --auto-scaling-group-name "$ASG_NAME" \
