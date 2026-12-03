@@ -2,7 +2,6 @@
 - name: Install host packages
   ansible.builtin.apt:
     name:
-      - awscli
       - ca-certificates
       - curl
       - docker.io
@@ -38,14 +37,12 @@
                 {
                   "file_path": "/var/log/syslog",
                   "log_group_name": "{{ cloudwatch_log_group }}",
-                  "log_stream_name": "{instance_id}/syslog",
-                  "retention_in_days": {{ log_retention_days }}
+                  "log_stream_name": "{instance_id}/syslog"
                 },
                 {
                   "file_path": "/var/log/drupal-bootstrap.log",
                   "log_group_name": "{{ cloudwatch_log_group }}",
-                  "log_stream_name": "{instance_id}/bootstrap",
-                  "retention_in_days": {{ log_retention_days }}
+                  "log_stream_name": "{instance_id}/bootstrap"
                 }
               ]
             }

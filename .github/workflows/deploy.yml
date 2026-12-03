@@ -345,7 +345,6 @@ jobs:
       DRUPAL_ADMIN_USERNAME: ${{ vars.DRUPAL_ADMIN_USERNAME }}
       IMAGE_URI: ${{ needs.prepare-deployment.outputs.image_uri }}
       EFS_ID: ${{ needs.terraform.outputs.efs_id }}
-      LOG_RETENTION_DAYS: ${{ needs.terraform.outputs.log_retention_days }}
     steps:
       - uses: actions/checkout@v4
 
@@ -377,7 +376,8 @@ jobs:
           set -euo pipefail
           ansible_vars="$RUNNER_TEMP/ansible-vars.json"
           inventory_file="$RUNNER_TEMP/ansible-inventory.json"
-          trap 'rm -f "$ansible_vars" "$inventory_file"' EXIT
+          instance_ids_file="$RUNNER_TEMP/ansible-instance-ids.txt"
+          trap 'rm -f "$ansible_vars" "$inventory_file" "$instance_ids_file"' EXIT
           python - "$ansible_vars" <<'PY'
           import json
           import os
@@ -390,7 +390,6 @@ jobs:
               "drupal_admin_username": os.environ["DRUPAL_ADMIN_USERNAME"],
               "drupal_image_uri": os.environ["IMAGE_URI"],
               "efs_id": os.environ["EFS_ID"],
-              "log_retention_days": int(os.environ["LOG_RETENTION_DAYS"]),
               "trusted_host": urlparse(os.environ["APP_URL"]).hostname,
           }
           with open(sys.argv[1], "w") as ansible_vars:
@@ -399,8 +398,9 @@ jobs:
           chmod 0600 "$ansible_vars"
           cd ansible
           ansible-inventory -i inventory.aws_ec2.yml --list > "$inventory_file"
-          python - "$inventory_file" <<'PY'
+          python - "$inventory_file" "$instance_ids_file" <<'PY'
           import json
+          import re
           import sys
 
           with open(sys.argv[1]) as inventory_file:
@@ -416,7 +416,54 @@ jobs:
                   "AWS inventory did not find hosts in required groups: "
                   + ", ".join(missing_groups)
               )
+
+          instance_ids = sorted({
+              instance_id
+              for group in ("role_app", "role_monitoring")
+              for instance_id in inventory[group]["hosts"]
+          })
+          invalid_ids = [
+              instance_id
+              for instance_id in instance_ids
+              if not re.fullmatch(r"i-[0-9a-f]+", instance_id)
+          ]
+          if invalid_ids:
+              raise SystemExit(
+                  "AWS inventory returned invalid EC2 instance IDs: "
+                  + ", ".join(invalid_ids)
+              )
+          with open(sys.argv[2], "w") as ids_file:
+              ids_file.write("\n".join(instance_ids) + "\n")
           PY
+          instance_ids="$(paste -sd, "$instance_ids_file")"
+          ssm_ready=false
+          for attempt in $(seq 1 40); do
+            online_instance_ids="$(aws ssm describe-instance-information \
+              --region "$AWS_REGION" \
+              --filters "Key=InstanceIds,Values=$instance_ids" \
+              --query 'InstanceInformationList[?PingStatus==`Online`].InstanceId' \
+              --output text)"
+            if python - "$instance_ids_file" "$online_instance_ids" <<'PY'
+          import sys
+
+          with open(sys.argv[1]) as ids_file:
+              expected = set(ids_file.read().split())
+          online = set(sys.argv[2].split())
+          pending = sorted(expected - online)
+          if pending:
+              print("Waiting for SSM Online status: " + ", ".join(pending), file=sys.stderr)
+              raise SystemExit(1)
+          PY
+            then
+              ssm_ready=true
+              break
+            fi
+            sleep 15
+          done
+          if [[ "$ssm_ready" != true ]]; then
+            echo "Instances did not become SSM Online before the deployment timeout." >&2
+            exit 1
+          fi
           ansible-playbook -i inventory.aws_ec2.yml playbooks/deploy.yml \
             -e "@$ansible_vars"
 
