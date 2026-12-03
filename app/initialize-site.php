@@ -54,7 +54,7 @@ try {
   $installed = $pdo->query("SHOW TABLES LIKE 'key_value'")->fetchColumn();
   if (!$installed) {
     $command = [
-      '/root/.composer/vendor/bin/drush',
+      '/opt/drupal/vendor/bin/drush',
       '--root=/opt/drupal/web',
       'site:install',
       'standard',

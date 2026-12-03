@@ -1,9 +1,11 @@
 FROM drupal:11.3.23-php8.4-apache
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
-    PATH="/root/.composer/vendor/bin:${PATH}"
+    PATH="/opt/drupal/vendor/bin:${PATH}"
 
-RUN composer global require --no-interaction --no-progress drush/drush:13.8.1 \
+WORKDIR /opt/drupal
+
+RUN composer require --no-interaction --no-progress drush/drush:13.8.1 \
     && mkdir -p /opt/drupal/web/sites/default/files \
     && cp /opt/drupal/web/sites/default/default.settings.php /opt/drupal/web/sites/default/settings.php \
     && chown -R www-data:www-data /opt/drupal/web/sites/default
