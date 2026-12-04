@@ -22,8 +22,7 @@ services:
     restart: unless-stopped
     network_mode: host
     command:
-      - --config.file=/etc/cloudwatch-exporter/config.yml
-      - --web.listen-address=127.0.0.1:9106
+      - /etc/cloudwatch-exporter/config.yml
     volumes:
       - ./cloudwatch-exporter.yml:/etc/cloudwatch-exporter/config.yml:ro
 

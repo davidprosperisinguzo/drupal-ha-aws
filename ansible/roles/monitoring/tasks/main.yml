@@ -112,6 +112,15 @@
       - compose.yaml
     state: present
 
+- name: Wait for CloudWatch exporter readiness
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9106/-/ready
+    status_code: 200
+  register: cloudwatch_exporter_ready
+  retries: 15
+  delay: 10
+  until: cloudwatch_exporter_ready.status == 200
+
 - name: Wait for Prometheus readiness
   ansible.builtin.uri:
     url: http://127.0.0.1:9090/-/ready
