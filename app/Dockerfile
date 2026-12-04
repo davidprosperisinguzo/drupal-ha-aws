@@ -11,6 +11,7 @@ RUN composer require --no-interaction --no-progress drush/drush:13.8.1 \
     && chown -R www-data:www-data /opt/drupal/web/sites/default
 
 COPY settings.php /opt/drupal/web/sites/default/settings.php
+COPY healthz.html /opt/drupal/web/healthz.html
 COPY drupal-entrypoint.sh /usr/local/bin/drupal-entrypoint
 COPY initialize-site.php /usr/local/bin/initialize-site.php
 RUN chmod 0755 /usr/local/bin/drupal-entrypoint /usr/local/bin/initialize-site.php
