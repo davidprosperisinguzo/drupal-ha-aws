@@ -39,9 +39,9 @@
 
 - name: Wait for Drupal's local health endpoint
   ansible.builtin.uri:
-    url: http://127.0.0.1/
-    status_code: [200, 301, 302]
+    url: http://127.0.0.1/healthz.html
+    status_code: 200
   register: local_drupal_response
   retries: 20
   delay: 10
-  until: local_drupal_response.status in [200, 301, 302]
+  until: local_drupal_response.status == 200
